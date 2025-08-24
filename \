@@ -1,0 +1,35 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int vl;
+    void* next;
+} Node;
+
+typedef struct {
+    int size;
+    Node* head;
+    Node* tail;
+} LList;
+
+LList* create_list() {
+    return malloc(sizeof(LList));
+}
+
+void append(LList *container, int value) {
+    Node *pt = malloc(sizeof(Node));
+    pt->vl = value;
+    if(container->tail == NULL)
+        container->head=pt;
+    else
+        container->tail->next = pt;
+    container->tail=pt;
+}
+
+
+int main(void) 
+{
+    LList* concurrent = create_list();
+
+    return 0;
+}
