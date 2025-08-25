@@ -2,45 +2,52 @@
 #include <stdlib.h>
 
 typedef struct {
-    int vl;
-    void* next;
-} Node;
+    int key;
+    int value;
+    unsigned char taken;
+} Element;
 
 typedef struct {
-    int size;
-    Node* head;
-    Node* tail;
-} LList;
+    size_t size;
+    Element elements[];
+} Hmap;
 
-LList* create_list() {
-    return malloc(sizeof(LList));
+Hmap* create_hmap(size_t size) {
+    Hmap* pt = malloc(sizeof(Hmap)+sizeof(Element)*size);
+    pt->size = size;
+    return pt;
 }
 
-void append(LList *container, int value) {
-    Node *pt = malloc(sizeof(Node));
-    pt->vl = value;
-    if(container->tail == NULL)
-        container->head=pt;
-    else
-        container->tail->next = pt;
-    container->tail=pt;
-    container->size+=1;
+int set(Hmap* map, int key, int value) {
+    int idx = key%map->size;
+    Element *el = &(map->elements[idx]);
+    if(el->taken && el->key != key)
+        return -1;
+    el->taken = 1;
+    el->key = key;
+    el->value = value;
+    return value;
 }
+
+#define A 1664525
+#define C 1013904223
 
 
 int main(void) 
 {
-    LList* conc = create_list();
+    Hmap* conc = create_hmap(50);
+    int idx = 0;
     for(int i=0;i<20;i++) {
-        append(conc, i);
-    }
-    printf("Size %d\n", conc->size);
-    Node* pt = conc->head;
-    for(int i=0;i<conc->size;i++) {
-        printf("%d ", pt->vl);
-        pt = pt->next;
+        idx = A*idx+C;
+        set(conc, idx, i);
     }
     printf("\n");
+    for(int i=0;i<conc->size;i++) {
+        Element* el = &(conc->elements[i]);
+        if(el->taken) {
+            printf("%d: %d\n", el->key, el->value);
+        }
+    }
         
 
     return 0;
