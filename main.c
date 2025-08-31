@@ -12,6 +12,7 @@ typedef struct {
 
 typedef struct {
     size_t size;
+    pthread_spinlock_t lock;
     Element elements[];
 } Hmap;
 
@@ -23,21 +24,24 @@ Hmap* create_hmap(size_t size) {
 
 int set(Hmap* map, int key, int value) {
     int idx = key%map->size;
+    pthread_spin_trylock(&map->lock);
     Element *el = &(map->elements[idx]);
     //if(el->taken && el->key != key)
     //    return -1;
     el->taken = 1;
     el->key = key;
     el->value = value;
+    pthread_spin_unlock(&map->lock);
     return value;
 }
 
 int get(Hmap* map, int key) {
     int idx = key%map->size;
+    pthread_spin_trylock(&map->lock);
     Element *el = &(map->elements[idx]);
-    if(!el->taken)
-        return -1;
-    return el->value;
+    int res = el->taken ? el->value : -1;
+    pthread_spin_unlock(&map->lock);
+    return res;
 }
 
 #define A 1664525
