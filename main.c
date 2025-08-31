@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <pthread.h>
 
 typedef struct {
     int key;
@@ -32,23 +33,29 @@ int set(Hmap* map, int key, int value) {
 #define A 1664525
 #define C 1013904223
 
+struct Input {
+    Hmap *map;
+    int seed;
+};
+
+void fill_map(struct Input* inp) {
+    int idx = 0;
+    Hmap* conc = inp->map;
+    for(int i=0;i<20;i++) {
+        idx = inp->seed+A*idx+C;
+        set(conc, idx, i);
+    }
+}
 
 int main(void) 
 {
     Hmap* conc = create_hmap(50);
-    int idx = 0;
-    for(int i=0;i<20;i++) {
-        idx = A*idx+C;
-        set(conc, idx, i);
-    }
-    printf("\n");
+    fill_map(&(struct Input){.map=conc, .seed=1});
     for(int i=0;i<conc->size;i++) {
         Element* el = &(conc->elements[i]);
         if(el->taken) {
             printf("%d: %d\n", el->key, el->value);
         }
     }
-        
-
     return 0;
 }
