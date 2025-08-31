@@ -24,12 +24,10 @@ Hmap* create_hmap(size_t size) {
 int set(Hmap* map, int key, int value) {
     int idx = key%map->size;
     Element *el = &(map->elements[idx]);
-    if(el->taken && el->key != key)
-        return -1;
+    //if(el->taken && el->key != key)
+    //    return -1;
     el->taken = 1;
     el->key = key;
-    usleep(((rand() % 10) + 1) * 100);
-    //usleep(10 * 1000);
     el->value = value;
     return value;
 }
@@ -91,7 +89,7 @@ int main(void)
     pthread_create(&t2, NULL, fill_map, &(struct Input){.map=conc, .seed=2, .stop=&stop});
     usleep(100 * 1000);
     __asm__ __volatile__("dsb sy" ::: "memory");
-    for(;;) {
+
         for(int i=0;i<conc->size;i++) {
             Element* el = &(conc->elements[i]);
             if(el->taken) {
@@ -101,12 +99,10 @@ int main(void)
                     printf("Collision %d: %d map1:%d map2:%d\n", el->key, el->value, v1, v2);
             }
         }
-    }
-
+    __asm__ __volatile__("dsb sy" ::: "memory");
     stop = 1;
     pthread_join(t1, NULL);
     pthread_join(t2, NULL);
-    __asm__ __volatile__("dsb sy" ::: "memory");
 
 
     return 0;
