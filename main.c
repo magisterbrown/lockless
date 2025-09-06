@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <assert.h>
 #include <string.h>
+#include <errno.h>
 
 #define CH 10
 
@@ -27,25 +28,27 @@ Hmap* create_hmap(size_t size) {
 }
 
 int set_inmap(Hmap* map, int key, char* value) {
+    int res; 
     int idx = key%map->size;
-    pthread_spin_trylock(&map->lock);
+    while(pthread_spin_trylock(&map->lock) == EBUSY){}
     Element *el = &(map->elements[idx]);
-    if((el->taken && el->key != key) || strlen(value)>CH)
-        return -1;
+    if((el->taken && el->key != key) || strlen(value)>CH){
+        res = -1;
+        goto defer;
+    }
     el->taken = 1;
     el->key = key;
     strcpy(el->value, value);
+    res = 0;
+defer:
     pthread_spin_unlock(&map->lock);
-    //
-    return 0;
+    return res;
 }
 
 char* get(Hmap* map, int key) {
     int idx = key%map->size;
-    pthread_spin_trylock(&map->lock);
     Element* el = &(map->elements[idx]);
     char* res = el->taken ? el->value : 0;
-    pthread_spin_unlock(&map->lock);
     return res;
 }
 
@@ -78,9 +81,12 @@ int main(void)
     conc = create_hmap(SZ);
     char* eee = "eeeeeee";
     //set_inmap(conc, 0, eee);
-    pthread_create(&t1, NULL, fill_map, "aaaaaaa");
     pthread_create(&t2, NULL, fill_map, "bbbbbbb");
+    pthread_create(&t1, NULL, fill_map, "aaaaaaa");
+    usleep(10000);
+    while(pthread_spin_trylock(&conc->lock) == EBUSY){}
     printf("%s\n", get(conc, 0));
+    pthread_spin_unlock(&conc->lock);
     __asm__ __volatile__("dsb sy" ::: "memory");
     stop = 1;
     //pthread_join(t1, NULL);
