@@ -5,6 +5,8 @@
 #include <assert.h>
 #include <string.h>
 #include <errno.h>
+#include <sys/time.h>
+#include <stdint.h>
 
 #define CH 10
 
@@ -73,22 +75,43 @@ void* fill_map(void* inp) {
 }
 #define SZ 20
 
+#define NTH 1
+
 int main(void) 
 {
-    pthread_t t1;
-    pthread_t t2;
+    pthread_t th[NTH];
+    struct timeval end, begin;
+    //pthread_t t1;
+    //pthread_t t2;
     stop = 0;
     conc = create_hmap(SZ);
     char* eee = "eeeeeee";
     //set_inmap(conc, 0, eee);
-    pthread_create(&t2, NULL, fill_map, "bbbbbbb");
-    pthread_create(&t1, NULL, fill_map, "aaaaaaa");
-    usleep(10000);
-    while(pthread_spin_trylock(&conc->lock) == EBUSY){}
-    printf("%s\n", get(conc, 0));
-    pthread_spin_unlock(&conc->lock);
+    for(int i=0;i<NTH;i++) {
+        if(i%2)
+            pthread_create(&th[i], NULL, fill_map, "bbbbbbb");
+        else
+            pthread_create(&th[i], NULL, fill_map, "aaaaaaa");
+    }
+    gettimeofday(&begin, NULL);
+    int total = 0;
+    __asm__ __volatile__("dsb sy" ::: "memory");
+    for(;;) {
+        while(pthread_spin_trylock(&conc->lock) == EBUSY){}
+        //printf("%s\n", get(conc, 0));
+        pthread_spin_unlock(&conc->lock);
+        gettimeofday(&end, NULL);
+        uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
+        total++;
+        if(dur>100*1000)
+            break;
+    }
+
     __asm__ __volatile__("dsb sy" ::: "memory");
     stop = 1;
+    for(int i=0;i<NTH;i++)
+        pthread_join(th[i], NULL);
+    printf("N reads %d\n", total);
     //pthread_join(t1, NULL);
     //pthread_join(t2, NULL);
 
