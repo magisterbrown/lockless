@@ -18,21 +18,18 @@ typedef struct {
 
 typedef struct {
     size_t size;
-    pthread_spinlock_t lock;
     Element elements[];
 } Hmap;
 
 Hmap* create_hmap(size_t size) {
     Hmap* pt = malloc(sizeof(Hmap)+sizeof(Element)*size);
     pt->size = size;
-    pthread_spin_init(&pt->lock, PTHREAD_PROCESS_SHARED);
     return pt;
 }
 
 int set_inmap(Hmap* map, int key, char* value) {
     int res; 
     int idx = key%map->size;
-    while(pthread_spin_trylock(&map->lock) == EBUSY){}
     Element *el = &(map->elements[idx]);
     if((el->taken && el->key != key) || strlen(value)>CH){
         res = -1;
@@ -43,7 +40,6 @@ int set_inmap(Hmap* map, int key, char* value) {
     strcpy(el->value, value);
     res = 0;
 defer:
-    pthread_spin_unlock(&map->lock);
     return res;
 }
 
@@ -97,11 +93,9 @@ int main(void)
     int total = 0;
     __asm__ __volatile__("dsb sy" ::: "memory");
     for(;;) {
-        while(pthread_spin_trylock(&conc->lock) == EBUSY){}
         strcpy(res, get(conc, 0));
         if(strcmp(res, aaa)!=0 && strcmp(res, eee)!=0)
             printf("%s\n", res);
-        pthread_spin_unlock(&conc->lock);
 
         gettimeofday(&end, NULL);
         uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
