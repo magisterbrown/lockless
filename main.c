@@ -75,7 +75,7 @@ void* fill_map(void* inp) {
 }
 #define SZ 20
 
-#define NTH 1
+#define NTH 2
 
 int main(void) 
 {
@@ -95,6 +95,7 @@ int main(void)
     __asm__ __volatile__("dsb sy" ::: "memory");
     for(;;) {
         while(pthread_spin_trylock(&conc->lock) == EBUSY){}
+        //printf("%s\n", get(conc, 0));
         pthread_spin_unlock(&conc->lock);
         gettimeofday(&end, NULL);
         uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
