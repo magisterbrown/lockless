@@ -81,12 +81,9 @@ int main(void)
 {
     pthread_t th[NTH];
     struct timeval end, begin;
-    //pthread_t t1;
-    //pthread_t t2;
     stop = 0;
     conc = create_hmap(SZ);
     char* eee = "eeeeeee";
-    //set_inmap(conc, 0, eee);
     for(int i=0;i<NTH;i++) {
         if(i%2)
             pthread_create(&th[i], NULL, fill_map, "bbbbbbb");
@@ -98,7 +95,6 @@ int main(void)
     __asm__ __volatile__("dsb sy" ::: "memory");
     for(;;) {
         while(pthread_spin_trylock(&conc->lock) == EBUSY){}
-        //printf("%s\n", get(conc, 0));
         pthread_spin_unlock(&conc->lock);
         gettimeofday(&end, NULL);
         uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
@@ -112,9 +108,6 @@ int main(void)
     for(int i=0;i<NTH;i++)
         pthread_join(th[i], NULL);
     printf("N reads %d\n", total);
-    //pthread_join(t1, NULL);
-    //pthread_join(t2, NULL);
-
 
     return 0;
 }
