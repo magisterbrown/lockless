@@ -75,7 +75,7 @@ void* fill_map(void* inp) {
 }
 #define SZ 20
 
-#define NTH 2
+#define NTH 4
 
 int main(void) 
 {
@@ -84,19 +84,25 @@ int main(void)
     stop = 0;
     conc = create_hmap(SZ);
     char* eee = "eeeeeee";
+    char* aaa = "aaaaaaa";
+    set_inmap(conc, 0, aaa);
     for(int i=0;i<NTH;i++) {
         if(i%2)
-            pthread_create(&th[i], NULL, fill_map, "bbbbbbb");
+            pthread_create(&th[i], NULL, fill_map, eee);
         else
-            pthread_create(&th[i], NULL, fill_map, "aaaaaaa");
+            pthread_create(&th[i], NULL, fill_map, aaa);
     }
+    char res[CH];
     gettimeofday(&begin, NULL);
     int total = 0;
     __asm__ __volatile__("dsb sy" ::: "memory");
     for(;;) {
         while(pthread_spin_trylock(&conc->lock) == EBUSY){}
-        //printf("%s\n", get(conc, 0));
+        strcpy(res, get(conc, 0));
+        if(strcmp(res, aaa)!=0 && strcmp(res, eee)!=0)
+            printf("%s\n", res);
         pthread_spin_unlock(&conc->lock);
+
         gettimeofday(&end, NULL);
         uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
         total++;
