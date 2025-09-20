@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <sys/time.h>
 #include <stdint.h>
+#include <stdatomic.h>
 
 #define CH 10
 
@@ -17,35 +18,48 @@ typedef struct {
 } Element;
 
 typedef struct {
+    Element* el;
+    int check0;
+    int check1;
+} SubElement;
+
+typedef struct {
     size_t size;
-    Element elements[];
+    Element *elements[];
 } Hmap;
 
 Hmap* create_hmap(size_t size) {
-    Hmap* pt = malloc(sizeof(Hmap)+sizeof(Element)*size);
+    Hmap* pt = malloc(sizeof(Hmap)+sizeof(Element*)*size);
     pt->size = size;
     return pt;
 }
 
 int set_inmap(Hmap* map, int key, char* value) {
+    if(strlen(value)>CH) return -1;
     int res; 
     int idx = key%map->size;
-    Element *el = &(map->elements[idx]);
-    if((el->taken && el->key != key) || strlen(value)>CH){
-        res = -1;
-        goto defer;
+    Element *new = malloc(sizeof(Element));
+    new->taken = 1;
+    new->key = key;
+    strcpy(new->value, value);
+    Element reader;
+    for(;;) {
+        Element *el = map->elements[idx];
+        if(el != NULL && el->taken && el->key != key){
+            res = -1;
+            goto defer;
+        }
+        atomic_compare_exchange_weak(&map->elements[idx], &el, new);
     }
-    el->taken = 1;
-    el->key = key;
-    strcpy(el->value, value);
     res = 0;
 defer:
+    free(new);
     return res;
 }
 
 char* get(Hmap* map, int key) {
     int idx = key%map->size;
-    Element* el = &(map->elements[idx]);
+    Element* el = map->elements[idx];
     char* res = el->taken ? el->value : 0;
     return res;
 }
@@ -93,9 +107,9 @@ int main(void)
     int total = 0;
     __asm__ __volatile__("dsb sy" ::: "memory");
     for(;;) {
-        strcpy(res, get(conc, 0));
-        if(strcmp(res, aaa)!=0 && strcmp(res, eee)!=0)
-            printf("%s\n", res);
+        //strcpy(res, get(conc, 0));
+        //if(strcmp(res, aaa)!=0 && strcmp(res, eee)!=0)
+        //    printf("%s\n", res);
 
         gettimeofday(&end, NULL);
         uint64_t dur = (end.tv_sec - begin.tv_sec) * 1000000 + end.tv_usec - begin.tv_usec;
