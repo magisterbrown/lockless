@@ -20,9 +20,9 @@ typedef struct {
 } Element;
 
 struct Refcounter {
-    Element *el
+    Element *el;
     int version;
-}
+};
 
 typedef struct {
     size_t size;
@@ -42,20 +42,18 @@ int set_inmap(Hmap* map, int key, char* value) {
     if(strlen(value)>CH) return -1;
     int idx = key%map->size;
     Element *new = malloc(sizeof(Element));
-    Element *curr;
+    Element *curr = load_exclusive(&map->elements[idx].el);
     int ct1, ct0;
-    curr = load_exclusive(&map->elements[idx]);
-    do {
-        ct1 = map->elements[idx]->version;
-        int dummy = ct1^ct1;
+    //do {
+        ct0 = map->elements[idx].version;
+        int dummy = ct0;
         for(int i=0;i<sizeof(Element);i++) {
             unsigned char byte = ((unsigned char*)curr)[i+ct1^ct1];
             dummy ^= byte;
             ((unsigned char*)new)[i] = byte;
         }
-        dummy ^= dummy;
-        ct0 = map->elements[idx+dummy]->version;
-    } while(ct0!=ct1);
+        ct1 = map->elements[idx+dummy^dummy].version;
+    //} while(ct0!=ct1);
 defer:
     free(new);
     int res = 0;
@@ -74,13 +72,6 @@ struct Input {
 int stop;
 Hmap* conc;
 
-void* fill_map(void* inp) {
-    char* val = inp;
-    do {
-        set_inmap(conc, 0, val);
-    } while(!stop);
-    return NULL;
-}
 #define SZ 20
 
 #define NTH 4
