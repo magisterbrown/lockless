@@ -13,7 +13,6 @@
 
 
 typedef struct {
-    volatile int check[2];
     int key;
     char value[CH];
     unsigned char taken;
@@ -34,6 +33,10 @@ extern int store_exclusive(Element* val, Element** addr);
 
 Hmap* create_hmap(size_t size) {
     Hmap* pt = malloc(sizeof(Hmap)+sizeof(struct Refcounter)*size);
+    for(int i=0;i<size;i++) {
+        pt->elements[i].el = malloc(sizeof(Element));
+        pt->elements[i].el->key = 9;
+    }
     pt->size = size;
     return pt;
 }
@@ -44,7 +47,7 @@ int set_inmap(Hmap* map, int key, char* value) {
     Element *new = malloc(sizeof(Element));
     Element *curr = load_exclusive(&map->elements[idx].el);
     int ct1, ct0;
-    //do {
+    do {
         ct0 = map->elements[idx].version;
         int dummy = ct0;
         for(int i=0;i<sizeof(Element);i++) {
@@ -53,7 +56,7 @@ int set_inmap(Hmap* map, int key, char* value) {
             ((unsigned char*)new)[i] = byte;
         }
         ct1 = map->elements[idx+dummy^dummy].version;
-    //} while(ct0!=ct1);
+    } while(ct0!=ct1);
 defer:
     free(new);
     int res = 0;
