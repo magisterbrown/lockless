@@ -42,7 +42,6 @@ Hmap* create_hmap(size_t size) {
 }
 
 int set_inmap(Hmap* map, int key, char* value) {
-    if(strlen(value)>CH) return -1;
     int idx = key%map->size;
     Element *new = malloc(sizeof(Element));
     Element *curr = load_exclusive(&map->elements[idx].el);
@@ -57,6 +56,12 @@ int set_inmap(Hmap* map, int key, char* value) {
         }
         ct1 = map->elements[idx+dummy^dummy].version;
     } while(ct0!=ct1);
+    // TODO edit
+    unsigned char dummy = 0;
+    for(int i=0;i<sizeof(Element);i++) 
+        dummy ^= ((unsigned char*)new)[i];
+    int res = store_exclusive(new, &map->elements[idx+dummy^dummy].el);
+
 defer:
     free(new);
     int res = 0;
